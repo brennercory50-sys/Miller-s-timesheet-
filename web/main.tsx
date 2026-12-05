@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {words,Lang,W} from './strings';
 import {queued,storeQueue,Queued} from './offline';
 import './styles.css';
+import {millerLogo} from './logo';
 type Session={id:string;name:string;role:string;department:string;language:Lang;restrictedWeek:string|null;week:string};
 type Day={date:string;workUnits:number;ptoUnits:number;minutes?:number|null};
 type Week={week:string;days:Day[];eligible:boolean[];state:string;revision:number;availablePto:number;locked:boolean;settings:{track_hours:boolean;due_tuesday:string;final_wednesday:string}};
@@ -48,7 +49,7 @@ function App(){
  useEffect(()=>{if(online&&q&&session&&!queueError)void flush(q,session)},[online,q,session,queueError]);
  async function logout(){try{await api('auth/logout',{});await storeQueue(null).catch(()=>{});setQ(null);setSession(null);setError('')}catch(e){setError(errText(e,t,lang))}}
  const canCrew=!!session&&!session.restrictedWeek&&session.role!=='Employee';
- return <><header><div className="header-inner"><div className="brand"><span className="brand-mark" aria-hidden="true">M</span><div><strong>{t.brand}</strong><small>WORKFORCE / PAYROLL</small></div></div><div className="header-controls"><label><span className="sr">{t.language}</span><select aria-label={t.language} value={lang} onChange={e=>setLang(e.target.value as Lang)}><option value="en">EN</option><option value="es">ES</option></select></label><label><span className="sr">{t.appearance}</span><select aria-label={t.appearance} value={theme} onChange={e=>setTheme(e.target.value)}><option value="light">{t.light}</option><option value="dark">{t.dark}</option><option value="sun">{t.sun}</option></select></label></div></div></header>
+ return <><header><div className="header-inner"><div className="brand"><img className="brand-logo" src={millerLogo} alt="Miller’s Screen"/><div><strong>{t.brand}</strong><small>WORKFORCE / PAYROLL</small></div></div><div className="header-controls"><label><span className="sr">{t.language}</span><select aria-label={t.language} value={lang} onChange={e=>setLang(e.target.value as Lang)}><option value="en">EN</option><option value="es">ES</option></select></label><label><span className="sr">{t.appearance}</span><select aria-label={t.appearance} value={theme} onChange={e=>setTheme(e.target.value)}><option value="light">{t.light}</option><option value="dark">{t.dark}</option><option value="sun">{t.sun}</option></select></label></div></div></header>
  <main><div className="stage">{t.staging}</div>{!online&&<div className="notice" role="status">{t.offline}</div>}{error&&<div className="error" role="alert">{error}</div>}
  {busy?<div className="card" role="status">{t.loading}</div>:!session?<Login t={t} lang={lang} onLogin={async()=>{await loadSession();setScreen('week')}}/>:<>
  <div className="identity"><div><b>{session.name}</b><small>{session.id} · {session.department}</small></div><button className="secondary compact" onClick={()=>void logout()} disabled={!!q&&q.actor===session.id}>{t.signOut}</button></div>
