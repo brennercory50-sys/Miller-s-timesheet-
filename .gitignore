@@ -1,0 +1,8 @@
+node_modules/
+build/
+dist/
+.env
+.env.*
+playwright-report/
+test-results/
+review-screenshots/
