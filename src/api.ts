@@ -2,7 +2,7 @@ import Fastify,{FastifyRequest,FastifyReply} from 'fastify';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
-import fastifyStatic from '@fastify/static';
+import {readFile,readdir} from 'node:fs/promises';
 import type {Pool,PoolClient} from 'pg';
 import {resolve} from 'node:path';
 import {z,ZodError} from 'zod';
@@ -90,7 +90,7 @@ function validateSignature(signature:number[][][]):Buffer{
 export async function buildApp(pool:Pool,cfg:Config,provider:MessageProvider){
  const app=Fastify({logger:false,bodyLimit:400000,disableRequestLogging:true});
  await app.register(cookie);
- await app.register(helmet,{contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'"],imgSrc:["'self'","data:"],connectSrc:["'self'"],objectSrc:["'none'"],baseUri:["'none'"],frameAncestors:["'none'"],formAction:["'self'"]}},referrerPolicy:{policy:'no-referrer'},strictTransportSecurity:cfg.secure?{maxAge:31536000}:false});
+ await app.register(helmet,{contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'"],imgSrc:["'self'","data:"],connectSrc:["'self'"],objectSrc:["'none'"],baseUri:["'none'"],frameAncestors:["'none'"],formAction:["'self'"],upgradeInsecureRequests:cfg.secure?[]:null}},referrerPolicy:{policy:'no-referrer'},strictTransportSecurity:cfg.secure?{maxAge:31536000}:false});
  await app.register(rateLimit,{global:false});
  app.addHook('onRequest',async(req,reply)=>{
   reply.header('Cache-Control','no-store').header('X-Robots-Tag','noindex, nofollow');
@@ -251,6 +251,18 @@ export async function buildApp(pool:Pool,cfg:Config,provider:MessageProvider){
   const link=await tx(pool,c=>issueMagic(c,b.id,b.week,cfg.secret,cfg.origin));
   return {link,mode:'staging'};
  });
- if(cfg.serveUi){await app.register(fastifyStatic,{root:resolve('dist'),prefix:'/',index:['index.html'],cacheControl:false,decorateReply:false});}
+ if(cfg.serveUi){
+  // Serve only fixed shell files and files enumerated from the build directory.
+  const assets=new Set(await readdir(resolve('dist','assets')));
+  const contentType=(name:string)=>name.endsWith('.js')?'text/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':name.endsWith('.svg')?'image/svg+xml':name.endsWith('.png')?'image/png':name.endsWith('.woff2')?'font/woff2':'application/octet-stream';
+  for(const [route,file,type] of [['/','index.html','text/html; charset=utf-8'],['/manifest.webmanifest','manifest.webmanifest','application/manifest+json'],['/sw.js','sw.js','text/javascript; charset=utf-8'],['/icon.svg','icon.svg','image/svg+xml']]){
+   app.get(route,async(_req,reply)=>reply.type(type).send(await readFile(resolve('dist',file))));
+  }
+  app.get('/assets/:file',async(req,reply)=>{
+   const {file}=z.object({file:z.string()}).parse(req.params);
+   if(!assets.has(file)||file.includes('/')||file.includes('\\'))throw new HttpError(404,'Not found');
+   return reply.type(contentType(file)).send(await readFile(resolve('dist','assets',file)));
+  });
+ }
  return app;
 }
