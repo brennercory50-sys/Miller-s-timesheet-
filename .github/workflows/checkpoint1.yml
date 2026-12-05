@@ -32,11 +32,14 @@ jobs:
         with:
           node-version: '22'
       - name: Generate ephemeral test signing key
-        run: node -e "console.log('APP_SECRET='+require('node:crypto').randomBytes(32).toString('hex'))" >> "$GITHUB_ENV"
+        run: |
+          KEY=$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")
+          echo "::add-mask::$KEY"
+          echo "APP_SECRET=$KEY" >> "$GITHUB_ENV"
       - run: npm install --no-audit --no-fund
       - run: npm run check
       - run: npm run test:integration
-      - run: npm audit --audit-level=high
+      - run: npm audit --audit-level=low
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
